@@ -1,5 +1,6 @@
 const videoService = require("../services/videoService");
-const { validateVideoDuration, cleanupFile, generateThumbnail } = require("../middleware/upload");
+const { enqueueVideoProbe } = require("../services/jobQueueService");
+const { cleanupFile } = require("../middleware/upload");
 const asyncHandler = require("../middleware/asyncHandler");
 const AppError = require("../utils/AppError");
 
@@ -53,6 +54,11 @@ const createVideo = asyncHandler(async (req, res) => {
     const video = await videoService.createVideo(req.user._id, videoData);
 
     console.log("Video created successfully:", video._id);
+
+    await enqueueVideoProbe({
+      videoId: video._id.toString(),
+      videoURL: video.videoURL,
+    }).catch((err) => console.error("enqueueVideoProbe:", err.message));
 
     res.status(201).json({ success: true, data: video });
 

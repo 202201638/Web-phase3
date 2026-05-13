@@ -28,17 +28,16 @@ interface Video {
   createdAt: string;
 }
 
-const getThumbnailUrl = (thumbnail: string | undefined) => {
-  if (!thumbnail) return undefined;
-  if (thumbnail.startsWith('http')) return thumbnail;
-  return `http://localhost:5000${thumbnail}`;
+/** Same-origin paths work behind the Phase 4 Nginx gateway (no hard-coded API host). */
+const toSameOriginAsset = (p: string | undefined) => {
+  if (!p) return undefined;
+  if (p.startsWith('http')) return p;
+  return p;
 };
 
-const getVideoUrl = (videoURL: string | undefined) => {
-  if (!videoURL) return undefined;
-  if (videoURL.startsWith('http')) return videoURL;
-  return `http://localhost:5000${videoURL}`;
-};
+const getThumbnailUrl = (thumbnail: string | undefined) => toSameOriginAsset(thumbnail);
+
+const getVideoUrl = (videoURL: string | undefined) => toSameOriginAsset(videoURL);
 
 export default function VideoCard({ video }: { video: Video }) {
   const { user } = useAuth();
@@ -121,9 +120,7 @@ export default function VideoCard({ video }: { video: Video }) {
   
   // Get the video URL - try all possible fields
   const rawVideoUrl = video.videoURL || (video as any).videoUrl || (video as any).videoFile;
-  const fullVideoUrl = rawVideoUrl ?
-    (rawVideoUrl.startsWith('http') ? rawVideoUrl : `http://localhost:5000${rawVideoUrl}`) :
-    null;
+  const fullVideoUrl = rawVideoUrl ? toSameOriginAsset(rawVideoUrl) : null;
 
   console.log('Final video URL:', fullVideoUrl);
 

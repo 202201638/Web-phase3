@@ -44,6 +44,8 @@ const stripeRoutes = require("./routes/stripeRoutes");
 
 const app = express();
 
+app.set("trust proxy", 1);
+
 app.set("etag", false);
 
 

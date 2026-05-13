@@ -44,7 +44,12 @@ class SocketService {
       return;
     }
 
-    this.socket = io(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000', {
+    const socketOrigin =
+      process.env.NEXT_PUBLIC_SOCKET_URL ||
+      (typeof window !== 'undefined' ? window.location.origin : '');
+
+    this.socket = io(socketOrigin || undefined, {
+      path: '/socket.io/',
       auth: {
         token: token
       },

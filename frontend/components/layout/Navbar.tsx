@@ -93,7 +93,7 @@ export default function Navbar() {
                   >
                     {user.avatarKey ? (
                       <img 
-                        src={`http://localhost:5000/uploads/avatars/${user.avatarKey}`}
+                        src={`/uploads/avatars/${user.avatarKey}`}
                         alt={user.username}
                         className="w-8 h-8 rounded-full object-cover"
                       />

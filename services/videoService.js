@@ -4,6 +4,8 @@ const Review = require("../models/Review");
 
 const AppError = require("../utils/AppError");
 
+const { bumpTrendingGeneration, wrapTrendingFetch } = require("./trendingCacheService");
+
 
 
 const createVideo = async (ownerId, payload) => {
@@ -22,6 +24,8 @@ const createVideo = async (ownerId, payload) => {
 
 
   console.log("Video saved to database:", video._id);
+
+  await bumpTrendingGeneration();
 
   return video;
 
@@ -103,6 +107,8 @@ const updateVideo = async (videoDoc, payload) => {
 
   await videoDoc.save();
 
+  await bumpTrendingGeneration();
+
   return videoDoc;
 
 };
@@ -112,6 +118,8 @@ const updateVideo = async (videoDoc, payload) => {
 const deleteVideo = async (videoDoc) => {
 
   await Video.findByIdAndDelete(videoDoc._id);
+
+  await bumpTrendingGeneration();
 
 };
 
@@ -191,6 +199,8 @@ const createReview = async ({ userId, videoId, payload }) => {
 
   });
 
+  await bumpTrendingGeneration();
+
 
 
   return review;
@@ -243,6 +253,8 @@ const updateReview = async (videoId, userId, payload) => {
 
   });
 
+  await bumpTrendingGeneration();
+
   
 
   return review;
@@ -284,6 +296,8 @@ const deleteReview = async (videoId, userId) => {
     avgRating: Math.round(avgRating * 100) / 100 // Round to 2 decimal places
 
   });
+
+  await bumpTrendingGeneration();
 
 };
 
@@ -332,6 +346,8 @@ const likeVideo = async (videoId, userId) => {
 
 
   await video.save();
+
+  await bumpTrendingGeneration();
 
   return video;
 
@@ -384,6 +400,8 @@ const unlikeVideo = async (videoId, userId) => {
 
 
   await video.save();
+
+  await bumpTrendingGeneration();
 
   return video;
 
@@ -483,19 +501,20 @@ const getFollowingFeed = async (userId, { skip, limit, search, sortBy }) => {
 
 
 
-const getTrendingFeed = async ({ skip, limit, search, sortBy }) => {
+const getTrendingFeed = async (params) => {
+  return wrapTrendingFetch(params, async () => {
 
   let query = { status: "public" };
 
   
 
-  if (search) {
+  if (params.search) {
 
     query.$or = [
 
-      { title: { $regex: search, $options: 'i' } },
+      { title: { $regex: params.search, $options: 'i' } },
 
-      { description: { $regex: search, $options: 'i' } }
+      { description: { $regex: params.search, $options: 'i' } }
 
     ];
 
@@ -507,7 +526,7 @@ const getTrendingFeed = async ({ skip, limit, search, sortBy }) => {
 
   let sort = {};
 
-  switch (sortBy) {
+  switch (params.sortBy) {
 
     case 'newest':
 
@@ -545,9 +564,9 @@ const getTrendingFeed = async ({ skip, limit, search, sortBy }) => {
 
     .sort(sort)
 
-    .skip(skip)
+    .skip(params.skip)
 
-    .limit(limit)
+    .limit(params.limit)
 
     .populate("owner", "username avatarKey")
 
@@ -565,6 +584,7 @@ const getTrendingFeed = async ({ skip, limit, search, sortBy }) => {
 
   }));
 
+  });
 };
 
 

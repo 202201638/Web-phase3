@@ -11,7 +11,7 @@ const PORT = process.env.PORT || 3000;
 const startServer = async () => {
   try {
     await connectDB();
-    const server = app.listen(PORT, () => {
+    const server = app.listen(PORT, "0.0.0.0", () => {
       // eslint-disable-next-line no-console
       console.log(`Server running on port ${PORT}`);
     });

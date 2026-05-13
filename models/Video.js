@@ -52,6 +52,14 @@ const videoSchema = new mongoose.Schema(
 
     },
 
+    thumbnail: {
+
+      type: String,
+
+      trim: true,
+
+    },
+
     duration: {
 
       type: Number,

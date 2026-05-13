@@ -1,12 +1,29 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 
+const buildSocketOrigins = () => {
+  const list = new Set([
+    process.env.FRONTEND_URL || "http://localhost:3000",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost",
+    "http://clipsphere.local",
+    "https://clipsphere.local",
+  ]);
+  (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .forEach((o) => list.add(o));
+  return [...list];
+};
+
 let io;
 
 const initializeSocket = (server) => {
   io = new Server(server, {
     cors: {
-      origin: process.env.FRONTEND_URL || "http://localhost:3000",
+      origin: buildSocketOrigins(),
       methods: ["GET", "POST"],
       credentials: true
     }
