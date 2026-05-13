@@ -11,13 +11,15 @@ const COOKIE_OPTIONS = {
 };
 
 /**
- * @description Register a new user and return JWT token
+ * @description Register a new user and set JWT cookie
  * @route POST /api/v1/auth/register
  */
 const register = asyncHandler(async (req, res) => {
   const result = await authService.register(req.body);
 
-  // Return token in response body - frontend will handle cookie storage
+  // Set the JWT cookie so the frontend session is established immediately
+  res.cookie("token", result.token, COOKIE_OPTIONS);
+
   res.status(201).json({
     success: true,
     data: result,
@@ -25,13 +27,15 @@ const register = asyncHandler(async (req, res) => {
 });
 
 /**
- * @description Login a user and return JWT token
+ * @description Login a user and always set/overwrite the JWT cookie
  * @route POST /api/v1/auth/login
  */
 const login = asyncHandler(async (req, res) => {
   const result = await authService.login(req.body);
 
-  // Return token in response body - frontend will handle cookie storage
+  // Always overwrite the JWT cookie — this is the key fix for account-switching
+  res.cookie("token", result.token, COOKIE_OPTIONS);
+
   res.status(200).json({
     success: true,
     data: result,

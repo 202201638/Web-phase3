@@ -1,6 +1,5 @@
 const videoService = require("../services/videoService");
-const { enqueueVideoProbe } = require("../services/jobQueueService");
-const { cleanupFile } = require("../middleware/upload");
+const { validateVideoDuration, cleanupFile, generateThumbnail } = require("../middleware/upload");
 const asyncHandler = require("../middleware/asyncHandler");
 const AppError = require("../utils/AppError");
 
@@ -23,7 +22,7 @@ const createVideo = asyncHandler(async (req, res) => {
 
   try {
 
-    // Use default values to avoid FFmpeg issues
+    // Skip FFmpeg for now - use default values
     const duration = 60; // Default 1 minute
     const thumbnail = null;
 
@@ -55,10 +54,24 @@ const createVideo = asyncHandler(async (req, res) => {
 
     console.log("Video created successfully:", video._id);
 
-    await enqueueVideoProbe({
-      videoId: video._id.toString(),
-      videoURL: video.videoURL,
-    }).catch((err) => console.error("enqueueVideoProbe:", err.message));
+    // Emit real-time video upload notification
+    try {
+      const { getIO } = require("../config/socket");
+      const io = getIO();
+      
+      // Broadcast to all users for real-time feed updates
+      io.emit('new-video', {
+        videoId: video._id,
+        videoTitle: video.title,
+        uploaderUsername: req.user.username,
+        uploaderId: req.user._id,
+        timestamp: new Date().toISOString()
+      });
+
+      console.log(`New video broadcast: ${video.title} by ${req.user.username}`);
+    } catch (socketError) {
+      console.error('Error broadcasting new video:', socketError);
+    }
 
     res.status(201).json({ success: true, data: video });
 
@@ -190,29 +203,19 @@ const likeVideo = asyncHandler(async (req, res) => {
   const video = await videoService.likeVideo(req.params.id, req.user._id);
 
   // Emit real-time like notification
-  try {
-    const { getIO } = require("../config/socket");
-    const io = getIO();
-    
-    // Emit to the video owner
-    io.to(video.owner._id.toString()).emit('new-like', {
-      likerUsername: req.user.username,
-      videoTitle: video.title,
-      videoId: video._id,
-      timestamp: new Date().toISOString()
-    });
+  const io = req.app.get('io');
+  if (io && video.owner) {
+    const ownerId = video.owner.toString();
+    const likerUsername = req.user.username;
+    const videoTitle = video.title;
 
-    // Emit to video room for real-time updates
-    io.to(`video-${video._id}`).emit('like-update', {
-      videoId: video._id,
-      action: 'liked',
-      userId: req.user._id,
-      likes: video.likes
-    });
-
-    console.log(`Like notification sent to user ${video.owner._id} for video ${video.title}`);
-  } catch (socketError) {
-    console.error('Error emitting like notification:', socketError);
+    if (ownerId !== req.user._id.toString()) {
+      io.to(ownerId).emit('new-like', {
+        likerUsername,
+        videoTitle,
+        videoId: video._id,
+      });
+    }
   }
 
   res.status(200).json({ success: true, data: video });

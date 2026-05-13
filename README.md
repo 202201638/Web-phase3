@@ -2,7 +2,6 @@
 
 **Phase 1**: Express + MongoDB backend (API)
 **Phase 2**: Next.js frontend (UI) + MinIO storage + Local infrastructure ✅ (COMPLETED)
-**Phase 4**: Docker Compose + Nginx gateway + Redis/BullMQ — see [DEPLOYMENT.md](./DEPLOYMENT.md) and [docs/PHASE4.md](./docs/PHASE4.md)
 
 ---
 

@@ -4,8 +4,6 @@ const Review = require("../models/Review");
 
 const AppError = require("../utils/AppError");
 
-const { bumpTrendingGeneration, wrapTrendingFetch } = require("./trendingCacheService");
-
 
 
 const createVideo = async (ownerId, payload) => {
@@ -24,8 +22,6 @@ const createVideo = async (ownerId, payload) => {
 
 
   console.log("Video saved to database:", video._id);
-
-  await bumpTrendingGeneration();
 
   return video;
 
@@ -51,7 +47,7 @@ const getPublicFeed = async () => {
 
     ...video,
 
-    videoURL: video.videoURL, // Keep videoURL field name
+    videoUrl: video.videoURL, // Convert PascalCase to camelCase
 
     reviews: video.reviewCount || 0 // Use saved review count
 
@@ -75,13 +71,13 @@ const getVideoById = async (videoId) => {
 
   
 
-  // Keep videoURL field name for frontend compatibility
+  // Transform field names and add reviews count
 
   return {
 
     ...video,
 
-    videoURL: video.videoURL, // Keep videoURL field name
+    videoUrl: video.videoURL, // Convert PascalCase to camelCase
 
     reviews: video.reviewCount || 0 // Use saved review count
 
@@ -107,8 +103,6 @@ const updateVideo = async (videoDoc, payload) => {
 
   await videoDoc.save();
 
-  await bumpTrendingGeneration();
-
   return videoDoc;
 
 };
@@ -118,8 +112,6 @@ const updateVideo = async (videoDoc, payload) => {
 const deleteVideo = async (videoDoc) => {
 
   await Video.findByIdAndDelete(videoDoc._id);
-
-  await bumpTrendingGeneration();
 
 };
 
@@ -199,8 +191,6 @@ const createReview = async ({ userId, videoId, payload }) => {
 
   });
 
-  await bumpTrendingGeneration();
-
 
 
   return review;
@@ -253,8 +243,6 @@ const updateReview = async (videoId, userId, payload) => {
 
   });
 
-  await bumpTrendingGeneration();
-
   
 
   return review;
@@ -296,8 +284,6 @@ const deleteReview = async (videoId, userId) => {
     avgRating: Math.round(avgRating * 100) / 100 // Round to 2 decimal places
 
   });
-
-  await bumpTrendingGeneration();
 
 };
 
@@ -346,8 +332,6 @@ const likeVideo = async (videoId, userId) => {
 
 
   await video.save();
-
-  await bumpTrendingGeneration();
 
   return video;
 
@@ -400,8 +384,6 @@ const unlikeVideo = async (videoId, userId) => {
 
 
   await video.save();
-
-  await bumpTrendingGeneration();
 
   return video;
 
@@ -491,7 +473,7 @@ const getFollowingFeed = async (userId, { skip, limit, search, sortBy }) => {
 
     ...video,
 
-    videoURL: video.videoURL, // Keep videoURL field name
+    videoUrl: video.videoURL, // Convert PascalCase to camelCase
 
     reviews: video.reviewCount || 0 // Use saved review count
 
@@ -501,20 +483,19 @@ const getFollowingFeed = async (userId, { skip, limit, search, sortBy }) => {
 
 
 
-const getTrendingFeed = async (params) => {
-  return wrapTrendingFetch(params, async () => {
+const getTrendingFeed = async ({ skip, limit, search, sortBy }) => {
 
   let query = { status: "public" };
 
   
 
-  if (params.search) {
+  if (search) {
 
     query.$or = [
 
-      { title: { $regex: params.search, $options: 'i' } },
+      { title: { $regex: search, $options: 'i' } },
 
-      { description: { $regex: params.search, $options: 'i' } }
+      { description: { $regex: search, $options: 'i' } }
 
     ];
 
@@ -526,7 +507,7 @@ const getTrendingFeed = async (params) => {
 
   let sort = {};
 
-  switch (params.sortBy) {
+  switch (sortBy) {
 
     case 'newest':
 
@@ -564,9 +545,9 @@ const getTrendingFeed = async (params) => {
 
     .sort(sort)
 
-    .skip(params.skip)
+    .skip(skip)
 
-    .limit(params.limit)
+    .limit(limit)
 
     .populate("owner", "username avatarKey")
 
@@ -578,13 +559,12 @@ const getTrendingFeed = async (params) => {
 
     ...video,
 
-    videoURL: video.videoURL, // Keep videoURL field name
+    videoUrl: video.videoURL,
 
     reviews: video.reviewCount || 0 // Use saved review count
 
   }));
 
-  });
 };
 
 
@@ -605,7 +585,7 @@ const getUserVideos = async (userId) => {
 
     ...video,
 
-    videoURL: video.videoURL, // Keep videoURL field name
+    videoUrl: video.videoURL,
 
     reviews: video.reviewCount || 0 // Use saved review count
 
@@ -629,7 +609,7 @@ const getLikedVideos = async (userId) => {
 
   const mappedVideos = videos.map(video => ({
     ...video,
-    videoURL: video.videoURL, // Keep videoURL field name
+    videoUrl: video.videoURL, // Map videoURL to videoUrl for frontend
     reviews: video.reviewCount || 0,
     views: video.viewscount || 0 // Map viewscount to views for frontend
   }));

@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import apiClient, { authAPI } from '@/lib/services/api';
 import Cookies from 'js-cookie';
-import socketService from '@/lib/socket';
 
 interface User {
   id: string;
@@ -39,21 +38,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const fetchUser = async () => {
       try {
         const token = Cookies.get('token');
-        console.log('AuthProvider: Token from cookies:', token ? 'exists' : 'not found');
         if (!token) {
           setLoading(false);
           return;
         }
 
         const response = await apiClient.get('/users/me');
-        console.log('AuthProvider: User fetched successfully:', response.data.data);
 
         setUser(response.data.data);
-        
-        // Connect to Socket.io when user is fetched
-        socketService.connect(token);
       } catch (err) {
-        console.error('AuthProvider: Failed to fetch user:', err);
+        console.error('Failed to fetch user:', err);
         Cookies.remove('token');
         setError(err instanceof Error ? err.message : 'Failed to fetch user');
       } finally {
@@ -69,24 +63,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * This ensures account-switching works cleanly.
    */
   const login = (token: string, userData: User) => {
-    console.log('AuthProvider: Login called with token:', token ? 'exists' : 'missing');
     // 1. Clear old session state
-    socketService.disconnect();
     Cookies.remove('token');
 
-    // 2. Set new session with browser-friendly cookie options
-    Cookies.set('token', token, {
-      expires: 7,
-      path: '/',
-      sameSite: 'lax',
-      secure: false, // Set to true in production with HTTPS
-    });
-    console.log('AuthProvider: Token set in cookies');
+    // 2. Set new session
+    Cookies.set('token', token, { expires: 7 });
     setUser(userData);
     setError(null);
-    
-    // 3. Connect to Socket.io with the new token
-    socketService.connect(token);
   };
 
   /**
@@ -104,9 +87,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     Cookies.remove('token');
     setUser(null);
     setError(null);
-    
-    // Disconnect from Socket.io
-    socketService.disconnect();
     
     // Redirect to login page
     if (typeof window !== 'undefined') {

@@ -16,7 +16,7 @@ interface Video {
     _id: string;
     username: string;
   };
-  videoURL: string;
+  videoUrl: string;
   likes: number;
   likedBy?: string[];
   createdAt: string;

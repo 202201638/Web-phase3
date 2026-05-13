@@ -15,13 +15,31 @@ function LoginPageContent() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
 
-  // If already authenticated, redirect to discover page
+  // On mount: if the user is already authenticated, silently logout to start
+  // a clean session. This is what enables account-switching by visiting /auth/login.
   useEffect(() => {
-    if (isAuthenticated && !authLoading) {
-      router.push('/discover');
-    }
-  }, [isAuthenticated, authLoading, router]);
+    const clearExistingSession = async () => {
+      if (isAuthenticated && !authLoading) {
+        setClearing(true);
+        try {
+          // Call the backend to clear the cookie, and clear frontend state
+          await authAPI.logout();
+        } catch {
+          // Ignore errors — we're just cleaning up
+        }
+        // Clear frontend cookie (AuthProvider.logout would redirect, so we do it manually)
+        const Cookies = (await import('js-cookie')).default;
+        Cookies.remove('token');
+        setClearing(false);
+        // Force a page reload to reset AuthProvider state cleanly
+        window.location.reload();
+      }
+    };
+
+    clearExistingSession();
+  }, [isAuthenticated, authLoading]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,6 +73,18 @@ function LoginPageContent() {
       setLoading(false);
     }
   };
+
+  // Show a loading spinner while clearing the existing session
+  if (clearing || (isAuthenticated && !authLoading)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-600 to-pink-600">
+        <div className="text-center text-white">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
+          <p className="text-lg">Preparing login...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-600 to-pink-600 py-12 px-4">
