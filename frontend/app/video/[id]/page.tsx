@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useEffect, useState } from 'react';
 import apiClient from '@/lib/services/api';
 import { useAuth } from '@/app/providers/AuthProvider';
 import ReviewForm from '@/components/video/ReviewForm';
@@ -33,7 +33,7 @@ interface Review {
   createdAt: string;
 }
 
-export default function VideoPage({ params }: { params: Promise<{ id: string }> }) {
+export default function VideoPage({ params }: { params: { id: string } }) {
   const { user } = useAuth();
   const [video, setVideo] = useState<any>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -44,9 +44,7 @@ export default function VideoPage({ params }: { params: Promise<{ id: string }> 
   const [isEditingReview, setIsEditingReview] = useState(false);
   const [videoError, setVideoError] = useState(false);
 
-  // Unwrap the params Promise
-  const resolvedParams = use(params);
-  const videoId = resolvedParams.id;
+  const videoId = params.id;
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 
@@ -109,6 +107,20 @@ export default function VideoPage({ params }: { params: Promise<{ id: string }> 
         if (video) {
           setVideo({ ...video, likes: (video.likes || 0) + 1 });
         }
+        
+        // Dispatch notification event
+        const notificationEvent = new CustomEvent('notification', {
+          detail: {
+            type: 'like',
+            data: {
+              likerUsername: user.username || 'You',
+              videoTitle: video.title,
+              videoId: videoId,
+              timestamp: new Date().toISOString(),
+            }
+          }
+        });
+        window.dispatchEvent(notificationEvent);
       }
     } catch (err) {
       console.error('Failed to toggle like:', err);
