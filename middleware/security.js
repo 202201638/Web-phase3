@@ -2,42 +2,6 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const cors = require('cors');
 
-const buildAllowedOrigins = () => {
-  const list = new Set([
-    process.env.FRONTEND_URL || 'http://localhost:3000',
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'http://localhost',
-    'http://127.0.0.1',
-    'http://clipsphere.local',
-    'https://clipsphere.local',
-  ]);
-  (process.env.ALLOWED_ORIGINS || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .forEach((o) => list.add(o));
-  return [...list];
-};
-
-const allowedOriginsList = buildAllowedOrigins();
-
-const connectSrcList = new Set([
-  "'self'",
-  'ws:',
-  'wss:',
-  'http://localhost:5000',
-  'http://localhost:3000',
-  'http://localhost:9000',
-  'http://localhost',
-  'http://clipsphere.local',
-  'https://clipsphere.local',
-  'https://api.stripe.com',
-]);
-allowedOriginsList.forEach((o) => {
-  if (o.startsWith('http')) connectSrcList.add(o);
-});
-
 // Helmet configuration for security headers
 const helmetConfig = helmet({
   contentSecurityPolicy: {
@@ -47,23 +11,34 @@ const helmetConfig = helmet({
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
       imgSrc: ["'self'", "data:", "https:", "http:"],
       scriptSrc: ["'self'", "https://js.stripe.com"],
-      connectSrc: [...connectSrcList],
+      connectSrc: [
+        "'self'",
+        "ws:",
+        "wss:",
+        "http://localhost:5000",
+        "http://localhost:9000",
+        "https://api.stripe.com",
+      ],
       frameSrc: ["'self'", "https://js.stripe.com", "https://hooks.stripe.com"],
       objectSrc: ["'none'"],
-      mediaSrc: ["'self'", "http://localhost:5000", "http://clipsphere.local", "https://clipsphere.local", "https:", "http:"],
     },
   },
   crossOriginEmbedderPolicy: false,
-  crossOriginOpenerPolicy: false,
 });
 
 // CORS configuration
 const corsConfig = cors({
   origin: function (origin, callback) {
+    const allowedOrigins = [
+      process.env.FRONTEND_URL || 'http://localhost:3000',
+      'http://localhost:3000',
+      'http://127.0.0.1:3000'
+    ];
+    
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
-
-    if (allowedOriginsList.indexOf(origin) !== -1) {
+    
+    if (allowedOrigins.indexOf(origin) !== -1) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -77,7 +52,7 @@ const corsConfig = cors({
 // General API rate limiting
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 500, // limit each IP to 500 requests per windowMs (increased from 100)
+  max: 100, // limit each IP to 100 requests per windowMs
   message: {
     success: false,
     message: 'Too many requests from this IP, please try again later.'

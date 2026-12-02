@@ -9,7 +9,7 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import TipModal from '@/components/ui/TipModal';
 import axios from 'axios';
 import Cookies from 'js-cookie';
-import socketService from '@/lib/socket';
+import { getSocket } from '@/lib/socket';
 
 interface Video {
   _id: string;
@@ -20,7 +20,7 @@ interface Video {
     _id: string;
     username: string;
   };
-  videoURL: string;
+  videoUrl: string;
   thumbnail?: string;
   likes: number;
   reviews: number;
@@ -28,16 +28,17 @@ interface Video {
   createdAt: string;
 }
 
-/** Same-origin paths work behind the Phase 4 Nginx gateway (no hard-coded API host). */
-const toSameOriginAsset = (p: string | undefined) => {
-  if (!p) return undefined;
-  if (p.startsWith('http')) return p;
-  return p;
+const getThumbnailUrl = (thumbnail: string | undefined) => {
+  if (!thumbnail) return undefined;
+  if (thumbnail.startsWith('http')) return thumbnail;
+  return `http://localhost:5000${thumbnail}`;
 };
 
-const getThumbnailUrl = (thumbnail: string | undefined) => toSameOriginAsset(thumbnail);
-
-const getVideoUrl = (videoURL: string | undefined) => toSameOriginAsset(videoURL);
+const getVideoUrl = (videoUrl: string | undefined) => {
+  if (!videoUrl) return undefined;
+  if (videoUrl.startsWith('http')) return videoUrl;
+  return `http://localhost:5000${videoUrl}`;
+};
 
 export default function VideoCard({ video }: { video: Video }) {
   const { user } = useAuth();
@@ -57,13 +58,14 @@ export default function VideoCard({ video }: { video: Video }) {
 
   // Join video room for real-time updates
   useEffect(() => {
-    if (socketService.isConnected()) {
-      socketService.joinVideoRoom(video._id);
+    const socket = getSocket();
+    if (socket.connected) {
+      socket.emit('join-video-room', video._id);
     }
 
     // Listen for like updates
     const handleLikeUpdate = (event: CustomEvent) => {
-      const { videoId, action, likes } = event.detail;
+      const { videoId, likes } = event.detail;
       if (videoId === video._id) {
         setLikesCount(likes);
       }
@@ -72,8 +74,8 @@ export default function VideoCard({ video }: { video: Video }) {
     window.addEventListener('like-update', handleLikeUpdate as EventListener);
 
     return () => {
-      if (socketService.isConnected()) {
-        socketService.leaveVideoRoom(video._id);
+      if (socket.connected) {
+        socket.emit('leave-video-room', video._id);
       }
       window.removeEventListener('like-update', handleLikeUpdate as EventListener);
     };
@@ -97,14 +99,6 @@ export default function VideoCard({ video }: { video: Video }) {
 
       setIsLiked(!isLiked);
       setLikesCount(response.data.data.likes);
-
-      // Emit real-time like event
-      socketService.likeVideo({
-        videoId: video._id,
-        videoOwnerId: video.owner._id,
-        likerUsername: user.username,
-        videoTitle: video.title
-      });
     } catch (error) {
       console.error('Error liking video:', error);
     }
@@ -119,9 +113,11 @@ export default function VideoCard({ video }: { video: Video }) {
   };
   
   // Get the video URL - try all possible fields
-  const rawVideoUrl = video.videoURL || (video as any).videoUrl || (video as any).videoFile;
-  const fullVideoUrl = rawVideoUrl ? toSameOriginAsset(rawVideoUrl) : null;
-
+  const rawVideoUrl = video.videoUrl || (video as any).videoURL || (video as any).videoFile;
+  const fullVideoUrl = rawVideoUrl ? 
+    (rawVideoUrl.startsWith('http') ? rawVideoUrl : `http://localhost:5000${rawVideoUrl}`) : 
+    null;
+  
   console.log('Final video URL:', fullVideoUrl);
 
   return (

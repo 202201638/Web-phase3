@@ -23,8 +23,9 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401) {
       // Clear token on 401
       Cookies.remove('token');
-      // Only redirect to login if we're not already on login page
+      // Only redirect to login if it's not an upload request and we're not already on login page
       if (typeof window !== 'undefined' && 
+          !error.config?.url?.includes('/videos') && 
           !window.location.pathname.includes('/auth/')) {
         window.location.href = '/auth/login';
       }

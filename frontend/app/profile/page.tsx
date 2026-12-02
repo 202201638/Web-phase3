@@ -16,7 +16,7 @@ interface Video {
     _id: string;
     username: string;
   };
-  videoURL: string;
+  videoUrl: string;
   thumbnail?: string;
   likes: number;
   reviews: number;
@@ -249,7 +249,7 @@ export default function ProfilePage() {
                 <div className="w-32 h-32 rounded-full overflow-hidden shadow-lg">
                   {user.avatarKey ? (
                     <img 
-                      src={`/uploads/avatars/${user.avatarKey}`}
+                      src={`http://localhost:5000/uploads/avatars/${user.avatarKey}`}
                       alt={user.username}
                       className="w-full h-full object-cover"
                     />
